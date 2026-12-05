@@ -85,7 +85,7 @@ function renderMeetingTime(id, value='') {
 }
 function renderCompanyDetails(co) {
     const m=co.interview||emptyInterview(), local=timeInput(m.at), id=esc(co.id);
-    const form=isInterview(co.status)?`<div class="meeting-phase">${esc(co.status)} · ${phaseName(co)}</div><div class="meeting-fields"><label>面试日期<input type="date" data-meeting-date="${id}" value="${local.slice(0,10)}" required></label><label>时间${renderMeetingTime(co.id,local.slice(11))}</label><label class="meeting-location">会议链接 / 地点<input data-meeting-location="${id}" value="${esc(m.location)}" placeholder="稍后补充也可以" maxlength="2000"></label></div><div class="meeting-actions"><button type="button" class="btn primary" data-save-meeting="${id}">${m.phase==='scheduled'?'保存安排':'确认面试时间'}</button>${m.phase==='scheduled'?`<button type="button" class="btn" data-complete-meeting="${id}">标记已完成</button>`:''}${m.at?`<button type="button" class="text-btn" data-cancel-meeting="${id}">取消安排</button>`:''}</div><p class="meeting-help">先记录阶段进展，面试时间可以稍后补充。</p>`:'<p class="quiet">进入面试阶段后，可在此补充面试时间。</p>';
+    const form=isInterview(co.status)?`<details class="invite-import"><summary>✨ 粘贴面试邀约，自动填写</summary><textarea data-invite-text="${id}" rows="3" placeholder="把招聘平台的面试通知整段粘贴进来，例如：&#10;面试时间：2026-12-08 14:00 (GMT+08:00)&#10;面试链接：https://…"></textarea><div class="invite-actions"><button type="button" class="btn" data-parse-invite="${id}">识别</button><span class="invite-hint">本地识别 · 不改保存流程</span></div><div class="invite-preview" data-invite-preview="${id}" hidden></div></details><div class="meeting-phase">${esc(co.status)} · ${phaseName(co)}</div><div class="meeting-fields"><label>面试日期<input type="date" data-meeting-date="${id}" value="${local.slice(0,10)}" required></label><label>时间${renderMeetingTime(co.id,local.slice(11))}</label><label class="meeting-location">会议链接 / 地点<input data-meeting-location="${id}" value="${esc(m.location)}" placeholder="稍后补充也可以" maxlength="2000"></label></div><div class="meeting-actions"><button type="button" class="btn primary" data-save-meeting="${id}">${m.phase==='scheduled'?'保存安排':'确认面试时间'}</button>${m.phase==='scheduled'?`<button type="button" class="btn" data-complete-meeting="${id}">标记已完成</button>`:''}${m.at?`<button type="button" class="text-btn" data-cancel-meeting="${id}">取消安排</button>`:''}</div><p class="meeting-help">先记录阶段进展，面试时间可以稍后补充。</p>`:'<p class="quiet">进入面试阶段后，可在此补充面试时间。</p>';
     const hasNotes=(state.notes||[]).some(n=>n.companyId===co.id);
     const notesSection=hasNotes?renderNoteEditor(co):`<details class="interview-notes notes-collapsed"><summary>面试记录</summary><p class="quiet">在左侧面试历史旁点「写面试记录」，记下面经、复盘或碎碎念。</p></details>`;
     return `<tr class="company-details"><td colspan="7"><div class="details-grid"><section><div class="section-title"><h3>进展时间线</h3><span>最新在前</span></div><div data-history-list="${id}">${historyMarkup(co.id)}</div></section><section class="meeting-form"><h3>面试安排</h3>${form}${notesSection}</section></div></td></tr>`;
@@ -160,6 +160,36 @@ function initWorkbenchFeatures() {
         if(d.historyRetry)await loadHistory(d.historyRetry,true);
         if(d.meeting)await openCompany(d.meeting);
         if(d.restoreCompany){restoreCompany(d.restoreCompany);if($('bulk-dialog').open)renderBulkPreview();}
+        if(d.parseInvite){
+            const box=document.querySelector(`[data-invite-text="${d.parseInvite}"]`), preview=document.querySelector(`[data-invite-preview="${d.parseInvite}"]`);
+            if(!box||!preview)return;
+            const r=parseInterviewInvite(box.value);
+            const has=!!(r.date&&r.time);
+            const rows=[];
+            if(r.date||r.time)rows.push(`<div class="ip-row"><span>面试时间</span><b>${esc([r.date,r.time].filter(Boolean).join(' ')||'未识别')}</b></div>`);
+            if(r.link)rows.push(`<div class="ip-row"><span>会议链接</span><b class="ip-link">${esc(r.link)}</b></div>`);
+            if(r.format)rows.push(`<div class="ip-row"><span>面试形式</span><b>${esc(r.format)}</b></div>`);
+            const warn=r.warnings.length?`<div class="ip-warn">⚠ ${esc(r.warnings.join('；'))}</div>`:'';
+            if(!rows.length){preview.innerHTML=`<div class="ip-warn">没识别到面试时间或链接，请检查文本，或手动填写。</div>`;preview.hidden=false;return;}
+            preview.innerHTML=rows.join('')+warn+`<div class="ip-actions"><button type="button" class="btn primary" data-apply-invite="${d.parseInvite}">填入表单</button><button type="button" class="text-btn" data-dismiss-invite="${d.parseInvite}">忽略</button></div>`+(has?'':'<p class="invite-hint">识别不完整，填入后请手动补全再保存。</p>');
+            preview.dataset.date=r.date;preview.dataset.time=r.time;preview.dataset.link=r.link;
+            preview.hidden=false;
+        }
+        if(d.dismissInvite){const p=document.querySelector(`[data-invite-preview="${d.dismissInvite}"]`);if(p)p.hidden=true;}
+        if(d.applyInvite){
+            const preview=document.querySelector(`[data-invite-preview="${d.applyInvite}"]`), date=document.querySelector(`[data-meeting-date="${d.applyInvite}"]`), time=document.querySelector(`[data-meeting-time="${d.applyInvite}"]`), loc=document.querySelector(`[data-meeting-location="${d.applyInvite}"]`);
+            if(!preview||!date||!time||!loc)return;
+            if(preview.dataset.date)date.value=preview.dataset.date;
+            if(preview.dataset.time){
+                const t=preview.dataset.time;
+                if(![...time.options].some(o=>o.value===t)){const opt=document.createElement('option');opt.value=t;opt.textContent=t;time.appendChild(opt);}
+                time.value=t;
+            }
+            if(preview.dataset.link)loc.value=preview.dataset.link;
+            preview.hidden=true;
+            date.focus();
+            featureToast('已识别并填入，确认无误后点「确认面试时间」');
+        }
         if(d.saveMeeting){
             const co=state.companies.find(c=>c.id===d.saveMeeting), date=document.querySelector(`[data-meeting-date="${co.id}"]`), time=document.querySelector(`[data-meeting-time="${co.id}"]`), location=document.querySelector(`[data-meeting-location="${co.id}"]`);
             if(!date.reportValidity()||!time.reportValidity())return;

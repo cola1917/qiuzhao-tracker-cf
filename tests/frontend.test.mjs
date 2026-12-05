@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { readFileSync } from 'node:fs';
 const jsonResponse = (body, init = {}) => new Response(body, {...init, headers: {'Content-Type': 'application/json'}});
-const script = readFileSync(new URL('../public/role-picker.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/interview-notes.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/workbench.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').split("$('add').onclick")[0];
+const script = readFileSync(new URL('../public/invite-parser.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/role-picker.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/interview-notes.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/workbench.js', import.meta.url),'utf8')+'\n'+readFileSync(new URL('../public/app.js', import.meta.url), 'utf8').split("$('add').onclick")[0];
 function harness(fetch) { const storage = new Map(), nodes = new Map(); const ctx = vm.createContext({ crypto, console, fetch, structuredClone, TextEncoder, setTimeout: () => 1, clearTimeout: () => { }, localStorage: { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) }, document: { getElementById(id) { if (!nodes.has(id))
             nodes.set(id, { dataset: {}, close() { }, focus() { }, textContent: '', hidden: false }); return nodes.get(id); } }, Date, URL, Blob }); vm.runInContext(script + '\nrender=()=>{};', ctx); return { ctx, storage, run: s => vm.runInContext(s, ctx) }; }
 const co = (id) => ({ id, name: '公司', roles: [], status: '未投', link: '', deadline: '', appliedAt: '', dept: '', note: '' });
@@ -19,9 +19,24 @@ test('meeting time offers only whole hours and preserves an existing precise app
  const details=h.run("renderCompanyDetails({id:'a',status:'一面',interview:emptyInterview()})");
  assert.match(details,/type="date"/);
  assert.doesNotMatch(details,/type="time"/);
+ assert.match(details,/data-parse-invite="a"/);
+ assert.match(details,/data-invite-text="a"/);
  const collapsed=h.run("renderCompanyDetails({id:'b',status:'未投',interview:emptyInterview()})");
  assert.match(collapsed,/notes-collapsed/);
  assert.doesNotMatch(collapsed,/note-editor/);
+});
+
+test('interview invite parser is wired into the page and fills date/time/link fields', () => {
+ const h=harness();
+ // 解析器在页面包里可用
+ const r=h.run("parseInterviewInvite('面试时间：2026-12-08 14:30 (GMT+08:00)\\n面试链接：https://lightwheel.feishu.cn/hire/short_url/sGGf-yw5fk8（飞书）')");
+ assert.equal(r.date,'2026-12-08');
+ assert.equal(r.time,'14:30');
+ assert.equal(r.link,'https://lightwheel.feishu.cn/hire/short_url/sGGf-yw5fk8');
+ // 表单里渲染了识别入口，且保存仍是同一套 data-save-meeting
+ const details=h.run("renderCompanyDetails({id:'a',status:'一面',interview:emptyInterview()})");
+ assert.match(details,/data-parse-invite="a"/);
+ assert.match(details,/data-save-meeting="a"/);
 });
 
 test('legacy stage baseline and appointment events never appear as duplicate stage transitions', () => {
