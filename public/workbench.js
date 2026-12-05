@@ -1,5 +1,5 @@
 'use strict';
-let openedCompany = null, lastDeletedCompany = null, historyLoading = new Set(), historyLoaded = new Set();
+let openedCompany = null, lastDeletedCompany = null, historyLoading = new Set(), historyLoaded = new Set(), toastTimer = null;
 const emptyInterview = () => ({ phase: 'pending', at: '', location: '' });
 const isInterview = status => ['一面', '二面', '三面'].includes(status);
 const phaseName = co => !isInterview(co.status) ? '' : ({ pending: '待安排', scheduled: '已安排', feedback: '待反馈' }[co.interview?.phase || 'pending']);
@@ -99,7 +99,14 @@ function renderAgenda() {
     // Pending scheduling is itself the primary action; do not pair it with a contradictory "nothing scheduled" empty state.
     node.innerHTML=upcomingMarkup||pendingMarkup ? upcomingMarkup+pendingMarkup : '<span class="quiet">近期暂无面试安排</span>';
 }
-function featureToast(message,undo=false) {$('feature-toast').hidden=false;$('toast-message').textContent=message;$('undo-delete').hidden=!undo;}
+function featureToast(message,undo=false) {
+    const node=$('feature-toast');
+    clearTimeout(toastTimer);
+    node.hidden=false;$('toast-message').textContent=message;$('undo-delete').hidden=!undo;
+    // 普通提示 3.5s 自动消失；带「撤销」的留 6s 给用户操作时间
+    toastTimer=setTimeout(()=>{node.hidden=true;toastTimer=null;},undo?6000:3500);
+}
+function hideToast(){$('feature-toast').hidden=true;clearTimeout(toastTimer);toastTimer=null;}
 function moveToTrash(co) {
     if((state.trash||[]).length>=2000){notice('回收站已达到 2000 条上限，请先备份数据。',true);return;}
     state.companies=state.companies.filter(c=>c.id!==co.id);co.deletedAt=Date.now();(state.trash??=[]).unshift(co);lastDeletedCompany=co.id;
@@ -149,8 +156,12 @@ function initWorkbenchFeatures() {
         batch.forEach(co=>{co.updatedAt=at;addLocalHistory(co,'created');});state.companies.unshift(...batch);openedCompany=null;resetFilters();changed();$('bulk-dialog').close();$('bulk-text').value='';featureToast(`已新增 ${batch.length} 家公司，保持粘贴顺序`);
     };
     $('trash-open').onclick=()=>{if(mode==='loading')return;document.querySelector('.data-menu:not(.add-menu)').open=false;renderTrash();$('trash-dialog').showModal();};
-    $('undo-delete').onclick=()=>{if(lastDeletedCompany)restoreCompany(lastDeletedCompany);lastDeletedCompany=null;};
-    $('toast-close').onclick=()=>$('feature-toast').hidden=true;
+    $('undo-delete').onclick=()=>{if(lastDeletedCompany)restoreCompany(lastDeletedCompany);lastDeletedCompany=null;hideToast();};
+    $('toast-close').onclick=()=>hideToast();
+    // 悬停时暂停自动消失，移开后重新计时
+    const toastNode=$('feature-toast');
+    toastNode.onmouseenter=()=>{clearTimeout(toastTimer);toastTimer=null;};
+    toastNode.onmouseleave=()=>{if(!toastNode.hidden&&!toastTimer)toastTimer=setTimeout(()=>{toastNode.hidden=true;toastTimer=null;},2000);};
     document.addEventListener('click',async e=>{
         if(!e.target.closest('.data-menu'))document.querySelectorAll('.data-menu').forEach(menu=>menu.open=false);
         const b=e.target.closest('button');if(!b)return;const d=b.dataset;

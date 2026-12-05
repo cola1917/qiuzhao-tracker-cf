@@ -34,6 +34,8 @@ test('paste a Feishu interview invite and auto-fill the scheduling form', async 
   // 手动保存仍走原来的确认按钮
   await details.locator('[data-save-meeting]').click();
   await expect(page.locator('#feature-toast')).toBeVisible();
+  // 提示会自动消失，不用手动点 ×
+  await expect(page.locator('#feature-toast')).toBeHidden({ timeout: 6000 });
 });
 
 test('dirty text does not fabricate a schedule', async ({ page }) => {
