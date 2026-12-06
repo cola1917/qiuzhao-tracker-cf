@@ -209,7 +209,7 @@ test('application heatmap counts submissions by day and funnel bar reflects the 
  // Color depth must be monotonic across the whole range, not computed from a running max.
  const keys=h.run("(()=>{const d=new Date();const mk=n=>{const x=new Date(d);x.setDate(x.getDate()-n);return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0')};const small=mk(9),big=mk(3);state.companies=[...Array(3).fill({appliedAt:small}),...Array(9).fill({appliedAt:big})];return {small,big}})()");
  h.run('renderHeatmap()');
- const levels=h.run("(()=>{const map={};document.getElementById('heatmap').innerHTML.replace(/data-level=\"(\\d+)\" title=\"([\\d-]+)/g,(_,lv,k)=>{map[k]=Number(lv);return ''});return map;})()");
+ const levels=h.run("(()=>{const map={};document.getElementById('heatmap').innerHTML.replace(/data-level=\"(\\d+)\"[^>]*?data-date=\"([\\d-]+)\"/g,(_,lv,k)=>{map[k]=Number(lv);return ''});return map;})()");
  assert.ok(levels[keys.small] < levels[keys.big], '3 份投递不应比 9 份颜色更深');
  assert.match(h.run("document.getElementById('heat-weekdays').innerHTML"),/一/);
  assert.match(h.run("document.getElementById('heat-months').innerHTML"),/月/);
@@ -248,6 +248,17 @@ test('company pagination shows six rows per page, clamps page bounds and can rev
  h.run('companyPage=9');assert.equal(h.run("paginateList(records).items.length"),5);
  h.run('companyPage=99');assert.equal(h.run("paginateList(records).items.length"),5);
  h.run('companyPageSize=0;companyPage=0');assert.equal(h.run("paginateList(records).items.length"),59);
+});
+
+test('heatmap day label and date-filter chip render correctly', () => {
+ const h=harness();
+ assert.match(h.run("dayLabel('2026-10-08')"), /10月8日/);
+ h.run("dateFilter='2026-10-08';renderDateChip(5)");
+ const chip=h.run("document.getElementById('date-chip').innerHTML");
+ assert.match(chip, /10月8日/);
+ assert.match(chip, /5 条/);
+ h.run("dateFilter='';renderDateChip(0)");
+ assert.equal(h.run("document.getElementById('date-chip').hidden"), true);
 });
 
 test('agenda does not pair an empty-state notice with pending interview scheduling',()=>{

@@ -32,6 +32,19 @@ test('heatmap year navigation switches the displayed year', async ({ page }) => 
     await expect(page.locator('#heatmap-year')).toHaveText(String(year));
 });
 
+test('clicking a heatmap day reveals that day\'s applications and filters the table', async ({ page }) => {
+    const cell = page.locator('#heatmap .heat-cell[data-date="2026-10-08"]');
+    await expect(cell).toHaveAttribute('data-count', '5');
+    await cell.click();
+    const pop = page.locator('#day-popover');
+    await expect(pop).toBeVisible();
+    await expect(pop).toContainText('5 条投递');
+    await expect(pop).toContainText('远山科技');
+    await pop.locator('[data-filter-day]').click();
+    await expect(page.locator('#date-chip')).toBeVisible();
+    await expect(page.locator('#rows tr[data-row]')).toHaveCount(5);
+});
+
 test('add a company inline and paginate to the next page', async ({ page }) => {
     await page.locator('#add').click();
     const nameInput = page.locator('#rows tr[data-row]').first().locator('[data-field="name"]');

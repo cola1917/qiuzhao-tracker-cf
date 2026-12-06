@@ -134,7 +134,7 @@ function renderBulkPreview() {
     $('bulk-confirm').textContent=`新增 ${count} 条`;$('bulk-confirm').disabled=!count||count>100||state.companies.length+count>2000;
 }
 function newCompany(name='') {return {id:crypto.randomUUID(),name,link:'',deadline:'',appliedAt:'',roles:[],dept:'',status:'未投',note:'',starred:false,deletedAt:0,interview:emptyInterview()};}
-function resetFilters() {view='all';companyPage=0;$('q').value='';$('statusfilter').value='';$('starfilter').checked=false;$('sort').value='added';document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view==='all'));}
+function resetFilters() {view='all';companyPage=0;dateFilter='';$('q').value='';$('statusfilter').value='';$('starfilter').checked=false;$('sort').value='added';document.querySelectorAll('[data-view]').forEach(el=>el.classList.toggle('active',el.dataset.view==='all'));}
 async function openCompany(id) {
     if(typeof switchPage==='function')switchPage('workbench',false);
     openedCompany=id;

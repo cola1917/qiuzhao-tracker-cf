@@ -8,6 +8,7 @@ let state = emptyState(), mode = 'loading', dirty = false, saving = false, gener
 let view = 'all';
 let heatmapYear = new Date().getFullYear();
 let companyPage = 0, companyPageSize = 6;
+let dateFilter = '';
 const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const days = date => date ? Math.round((Date.parse(date + 'T00:00:00') - Date.parse(today() + 'T00:00:00')) / 86400000) : null;
@@ -239,7 +240,7 @@ function renderHeatmap() {
     // Fixed global max ensures color depth is monotonic: more submissions can never be a lighter shade.
     const cells = days.map(({ key, c, outside }) => {
         const level = c ? Math.max(1, Math.min(4, Math.ceil(c / max * 4))) : 0;
-        return `<i class="heat-cell${outside ? ' outside' : ''}" data-level="${level}" title="${key} · ${c} 份投递"></i>`;
+        return `<i class="heat-cell${outside ? ' outside' : ''}" data-level="${level}" data-date="${key}" data-count="${c}" title="${key} · ${c} 份投递"></i>`;
     });
     const cols = Math.ceil(days.length / 7);
     if (node.style) node.style.gridTemplateColumns = `repeat(${cols}, minmax(11px, 1fr))`;
@@ -279,6 +280,40 @@ function sortCompanies(list, sort) {
         result.sort((a, b) => STATUSES.indexOf(b.status) - STATUSES.indexOf(a.status));
     return result;
 }
+function dayLabel(date) {
+    const d = new Date(date + 'T00:00:00');
+    if (!Number.isFinite(d.getTime())) return date;
+    const wd = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][d.getDay()];
+    return `${d.getMonth() + 1}月${d.getDate()}日 ${wd}`;
+}
+function renderDateChip(count) {
+    const chip = $('date-chip'); if (!chip) return;
+    if (!dateFilter) { chip.hidden = true; chip.innerHTML = ''; return; }
+    chip.hidden = false;
+    chip.innerHTML = `<span class="dc-dot"></span>${esc(dayLabel(dateFilter))} · ${count} 条<button type="button" data-clear-date aria-label="清除日期筛选">×</button>`;
+}
+function hideDayPopover() {
+    const pop = $('day-popover'); if (pop) { pop.hidden = true; pop.innerHTML = ''; }
+}
+function showDayPopover(date, cell) {
+    const pop = $('day-popover'); if (!pop) return;
+    const items = state.companies.filter(c => c.appliedAt === date);
+    if (!items.length) { hideDayPopover(); return; }
+    const list = items.map(c => {
+        const meta = [c.status, c.roles.join('/') || c.dept || c.note].filter(Boolean).map(esc).join(' · ');
+        return `<li><button type="button" data-day-company="${esc(c.id)}"><strong>${esc(c.name || '未命名公司')}</strong><em>${meta}</em></button></li>`;
+    }).join('');
+    pop.innerHTML = `<div class="dp-head"><div><b>${esc(dayLabel(date))}</b><span>${items.length} 条投递</span></div><button type="button" data-close-day aria-label="关闭">×</button></div><ul>${list}</ul><div class="dp-foot"><button type="button" class="btn" data-filter-day="${esc(date)}">在表格中筛选这一天</button></div>`;
+    pop.hidden = false;
+    const rect = cell.getBoundingClientRect();
+    const pw = 250, ph = pop.offsetHeight || 200;
+    let left = rect.left + rect.width / 2 - pw / 2;
+    left = Math.max(10, Math.min(left, window.innerWidth - pw - 10));
+    let top = rect.top - ph - 8;
+    if (top < 60) top = rect.bottom + 8;
+    pop.style.left = left + 'px';
+    pop.style.top = top + 'px';
+}
 function paginateList(list) {
     const totalPages = companyPageSize ? Math.max(1, Math.ceil(list.length / companyPageSize)) : 1;
     companyPage = Math.max(0, Math.min(companyPage, totalPages - 1));
@@ -287,8 +322,9 @@ function paginateList(list) {
 }
 function renderTable() {
     const query = $('q').value.trim().toLowerCase(), status = $('statusfilter').value;
-    const list = sortCompanies(state.companies.filter(co => (!$('starfilter').checked||co.starred) && (view === 'all' || view === 'todo' && co.status === '未投' || view === 'live' && LIVE.includes(co.status) || view === 'oc' && co.status === 'OC') && (!status || co.status === status) && (!query || [co.name, co.dept, co.note, ...co.roles].join(' ').toLowerCase().includes(query))), $('sort').value);
+    const list = sortCompanies(state.companies.filter(co => (!dateFilter || co.appliedAt === dateFilter) && (!$('starfilter').checked||co.starred) && (view === 'all' || view === 'todo' && co.status === '未投' || view === 'live' && LIVE.includes(co.status) || view === 'oc' && co.status === 'OC') && (!status || co.status === status) && (!query || [co.name, co.dept, co.note, ...co.roles].join(' ').toLowerCase().includes(query))), $('sort').value);
     const { items: pageItems, totalPages } = paginateList(list);
+    renderDateChip(list.length);
     $('view-title').innerHTML = ({ all: '全部投递', todo: '待投清单', live: '进行中', oc: '收获 Offer' }[view]) + ` <span>${list.length}</span>`;
     $('rows').innerHTML = pageItems.map(co => {
         const remaining = days(co.deadline);
@@ -356,7 +392,26 @@ async function backup(data = state) {
     }catch(error){notice('完整备份失败：'+error.message+'。已导出本机现有数据，未载入的云端历史可能不在其中。',true);download('投递本机备份-'+today()+'.json',JSON.stringify(data,null,2));}
 }
 $('add').onclick = $('empty-add').onclick = addCompany;
+function applyDateFilter(date) {
+    dateFilter = date;
+    view = 'all';
+    $('q').value = ''; $('statusfilter').value = ''; $('starfilter').checked = false;
+    document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === 'all'));
+    companyPage = 0;
+    hideDayPopover();
+    render();
+    document.querySelector('.records')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 document.addEventListener('click', e => {
+    const heatCell = e.target.closest('.heat-cell');
+    if (heatCell && Number(heatCell.dataset.count) > 0) { showDayPopover(heatCell.dataset.date, heatCell); return; }
+    const dayCompany = e.target.closest('[data-day-company]');
+    if (dayCompany) { hideDayPopover(); openCompany(dayCompany.dataset.dayCompany); return; }
+    const filterDay = e.target.closest('[data-filter-day]');
+    if (filterDay) { applyDateFilter(filterDay.dataset.filterDay); return; }
+    if (e.target.closest('[data-close-day]')) { hideDayPopover(); return; }
+    if (e.target.closest('[data-clear-date]')) { dateFilter = ''; render(); return; }
+    if (!e.target.closest('#day-popover')) hideDayPopover();
     const pagerButton = e.target.closest('[data-page-prev], [data-page-next], [data-page-all], [data-paginate]');
     if (pagerButton && !pagerButton.disabled) {
         if (pagerButton.hasAttribute('data-page-prev')) companyPage = Math.max(0, companyPage - 1);
@@ -370,6 +425,7 @@ document.addEventListener('click', e => {
     if (nav) {
         view = nav.dataset.view;
         companyPage = 0;
+        dateFilter = '';
         document.querySelectorAll('[data-view]').forEach(el => el.classList.toggle('active', el.dataset.view === view));
         $('q').value='';$('starfilter').checked=false;
         $('statusfilter').value = '';
@@ -592,6 +648,9 @@ $('theme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyT
 catch { } };
 if ($('heat-prev')) $('heat-prev').onclick = () => { heatmapYear -= 1; renderHeatmap(); };
 if ($('heat-next')) $('heat-next').onclick = () => { heatmapYear += 1; renderHeatmap(); };
+// 用户主动滚动/触控时收起当天浮层（不用 scroll 事件，避免点击时的程序化滚动误触发）
+window.addEventListener('wheel', () => hideDayPopover(), { passive: true });
+window.addEventListener('touchmove', () => hideDayPopover(), { passive: true });
 window.addEventListener('beforeunload', e => { if (dirty || saving) {
     cache();
     e.preventDefault();

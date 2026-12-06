@@ -213,6 +213,25 @@ td.company-cell{min-width:195px;width:auto}td.role-cell{min-width:170px;width:19
 .heat-cell[data-level="2"]{background:var(--heat-2)}
 .heat-cell[data-level="3"]{background:var(--heat-3)}
 .heat-cell[data-level="4"]{background:var(--heat-4)}
+.heat-cell[data-count]:not([data-count="0"]){cursor:pointer}
+.heat-cell[data-count]:not([data-count="0"]):hover{outline:1px solid var(--accent)}
+.date-chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border:1px solid var(--accent-line);border-radius:99px;background:var(--accent-wash);color:var(--accent-deep);align-self:center}
+.date-chip[hidden]{display:none}
+.date-chip .dc-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
+.date-chip button{border:0;background:none;color:inherit;font-size:14px;line-height:1;padding:0 0 0 2px;cursor:pointer}
+.day-popover{position:fixed;z-index:40;width:250px;max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 16px 44px #0005;color:var(--ink)}
+.day-popover[hidden]{display:none}
+.dp-head{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
+.dp-head b{display:block;font-size:13px}
+.dp-head span{font-size:11px;color:var(--muted)}
+.dp-head button{border:0;background:none;color:var(--muted);font-size:18px;line-height:1;cursor:pointer}
+.day-popover ul{list-style:none;margin:0;padding:4px 0}
+.day-popover li button{display:block;width:100%;text-align:left;border:0;background:none;padding:8px 14px;cursor:pointer;color:var(--ink)}
+.day-popover li button:hover{background:var(--soft)}
+.day-popover li strong{display:block;font-size:12px;font-weight:600}
+.day-popover li em{display:block;font-style:normal;font-size:11px;color:var(--muted);margin-top:2px;overflow-wrap:anywhere}
+.dp-foot{padding:8px 12px 12px;border-top:1px solid var(--line)}
+.dp-foot .btn{width:100%;font-size:12px;min-height:30px}
 .heat-cell.future{opacity:.28}
 @media(prefers-reduced-motion:no-preference){.heat-cell{transition:transform .12s}.heat-cell:hover{transform:scale(1.35)}}
 
