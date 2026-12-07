@@ -648,9 +648,19 @@ $('theme').onclick = () => { theme = theme === 'dark' ? 'light' : 'dark'; applyT
 catch { } };
 if ($('heat-prev')) $('heat-prev').onclick = () => { heatmapYear -= 1; renderHeatmap(); };
 if ($('heat-next')) $('heat-next').onclick = () => { heatmapYear += 1; renderHeatmap(); };
-// 用户主动滚动/触控时收起当天浮层（不用 scroll 事件，避免点击时的程序化滚动误触发）
-window.addEventListener('wheel', () => hideDayPopover(), { passive: true });
-window.addEventListener('touchmove', () => hideDayPopover(), { passive: true });
+const dayPop=$('day-popover');
+if(dayPop) dayPop.addEventListener('wheel', e => {
+    const atTop = dayPop.scrollTop <= 0;
+    const atBottom = dayPop.scrollTop + dayPop.clientHeight >= dayPop.scrollHeight - 1;
+    if ((e.deltaY < 0 && atTop) || (e.deltaY > 0 && atBottom)) e.preventDefault();
+}, { passive: false });
+// 只在弹层「外部」滚动时才收起；弹层内部的滚动不关闭、也不传导到页面
+window.addEventListener('wheel', e => {
+    if (!(e.target && e.target.closest && e.target.closest('#day-popover'))) hideDayPopover();
+}, { passive: true });
+window.addEventListener('touchmove', e => {
+    if (!(e.target && e.target.closest && e.target.closest('#day-popover'))) hideDayPopover();
+}, { passive: true });
 window.addEventListener('beforeunload', e => { if (dirty || saving) {
     cache();
     e.preventDefault();

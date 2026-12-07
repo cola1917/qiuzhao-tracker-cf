@@ -219,7 +219,7 @@ td.company-cell{min-width:195px;width:auto}td.role-cell{min-width:170px;width:19
 .date-chip[hidden]{display:none}
 .date-chip .dc-dot{width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .date-chip button{border:0;background:none;color:inherit;font-size:14px;line-height:1;padding:0 0 0 2px;cursor:pointer}
-.day-popover{position:fixed;z-index:40;width:250px;max-height:340px;overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 16px 44px #0005;color:var(--ink)}
+.day-popover{position:fixed;z-index:40;width:250px;max-height:340px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y;background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:0 16px 44px #0005;color:var(--ink)}
 .day-popover[hidden]{display:none}
 .dp-head{display:flex;justify-content:space-between;align-items:flex-start;padding:12px 14px 8px;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--surface);z-index:1}
 .dp-head b{display:block;font-size:13px}

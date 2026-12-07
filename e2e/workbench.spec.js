@@ -40,6 +40,10 @@ test('clicking a heatmap day reveals that day\'s applications and filters the ta
     await expect(pop).toBeVisible();
     await expect(pop).toContainText('5 条投递');
     await expect(pop).toContainText('远山科技');
+    // 在弹层内部滚动不应把它关掉，也不应滚动背后页面
+    await pop.hover();
+    await page.mouse.wheel(0, 200);
+    await expect(pop).toBeVisible();
     await pop.locator('[data-filter-day]').click();
     await expect(page.locator('#date-chip')).toBeVisible();
     await expect(page.locator('#rows tr[data-row]')).toHaveCount(5);
